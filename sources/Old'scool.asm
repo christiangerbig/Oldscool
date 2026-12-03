@@ -1250,15 +1250,15 @@ cl1_set_jump_entry_pointers
 	ADDF.W	cl1_extension1_entry+cl1_ext1_COP2LCH+WORD_SIZE,a0
 	moveq	#cl2_display_y_size-1,d7
 cl1_set_branches_loop1
-	swap	d0
+	swap	d0			: high address
 	move.w	d0,(a0)			; COP2LCH
-	swap	d0
+	swap	d0			; low address
 	move.w	d0,LONGWORD_SIZE(a0)	; COP2LCL
 	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 cl1_set_branches_loop2
-	swap	d1
+	swap	d1			; high address
 	move.w	d1,(a1)			; COP1LCH
-	swap	d1
+	swap	d1			; low address
 	move.w	d1,LONGWORD_SIZE(a1)	; COP1LCL
 	add.l	d2,d1			; next return address 1st copperlist
 	add.l	d2,a1			; next line in sub section 1st copperlist
@@ -1399,9 +1399,9 @@ wave_scrolltext_loop1
 	move.w	(a2),d5			; x
 	move.w	d5,d0			; store x
 	move.l	(a5,d4.w*4),d1		; sin(w)
-	MULUF.L wst_y_radius*2,d1,d2	; y' = (yr*sin(w))/2^15
+	MULUF.L wst_y_radius*2,d1,d2	; y' = yr*sin(w)
 	add.w	#(display_window_hstart-wst_text_char_x_size)*SHIRES_PIXEL_FACTOR,d0 ; x centering
-	swap	d1
+	swap	d1			; /2^16
 	sub.w	wst_y_angle_step(a3),d4 ; next character
 	add.w	#wst_y_center,d1	; y centering
 	moveq	#wst_text_char_y_size,d2
@@ -1521,8 +1521,8 @@ bv_move_lightsource
 	lea	sine_table(pc),a0	
 	move.l	(a0,d0.w*4),d0		; -sin(w)
 	neg.l	d0
-	MULUF.L bv_light_z_radius*2,d0	; z' = (zr*(-sin(w)))/2^15
-	swap	d0
+	MULUF.L bv_light_z_radius*2,d0	; z' = zr*(-sin(w))
+	swap	d0			; /2^16
 	add.w	#bv_light_z_center,d0	; z' + z center
 	moveq	#bv_light_z_coordinate1,d1
 	sub.w	d0,d1			; add lightsource z
@@ -1537,9 +1537,9 @@ bv_rotation
 	move.w	d1,d0		
 	lea	sine_table(pc),a2
 	move.w	WORD_SIZE(a2,d0.w*4),d4	; sin(a)
- 	move.w	#sine_table_length/4,a4
-	MOVEF.W sine_table_length-1,d3
-	add.w	a4,d0			; + 90°
+ 	move.w	#sine_table_length/4,a4	: cos angle
+	MOVEF.W sine_table_length-1,d3	: overflow
+	add.w	a4,d0			; add cos angle
 	swap	d4 			; high word: sin(a)
 	and.w	d3,d0			; remove overflow
 	move.w	WORD_SIZE(a2,d0.w*4),d4	; low word: cos(a)
@@ -1549,7 +1549,7 @@ bv_rotation
 	move.w	bv_rotation_y_angle(a3),d1
 	move.w	d1,d0		
 	move.w	WORD_SIZE(a2,d0.w*4),d5	; sin(b)
-	add.w	a4,d0			; + 90°
+	add.w	a4,d0			; add cos angle
 	swap	d5 			; high word: sin(b)
 	and.w	d3,d0			; remove overflow
 	move.w	WORD_SIZE(a2,d0.w*4),d5	; low word: cos(b)
@@ -1558,8 +1558,8 @@ bv_rotation
 	move.w	d1,bv_rotation_y_angle(a3) 
 	move.w	bv_rotation_z_angle(a3),d1
 	move.w	d1,d0		
-	move.w	WORD_SIZE(a2,d0.w*4),d6	;sin(c)
-	add.w	a4,d0			; + 90°
+	move.w	WORD_SIZE(a2,d0.w*4),d6	; sin(c)
+	add.w	a4,d0			; add cos angle
 	swap	d6 			; high word: sin(c)
 	and.w	d3,d0			; remove overflow
 	move.w	WORD_SIZE(a2,d0.w*4),d6	; low word: cos(c)
@@ -1620,7 +1620,7 @@ bv_draw_lines
 	moveq	#bv_object_faces_number-1,d7
 bv_draw_lines_loop1
 	move.l	(a0)+,a5		; points starts
-	swap	d7			; store loop counter in high word
+	swap	d7			; high word: loop counter
 	move.w	(a5),d4			; p1 start
 	move.w	WORD_SIZE(a5),d5	; p2 start
 	move.w	LONGWORD_SIZE(a5),d6	; p3 start
@@ -1665,8 +1665,8 @@ bv_draw_lines_skip2
 	ENDC
 	move.l	(a7,d1.w*4),d0
 	move.w	d0,(cl1_COLOR12_low5-cl1_COLOR12_high5,a4,d7.w*4) ; color low
-	swap	d0
-	move.w	d0,(a4,d7.w*4)		; color high
+	swap	d0			; colour high bits
+	move.w	d0,(a4,d7.w*4)		; colour high
 	move.w	object_info_lines_number-object_info_face_color(a0),d6 ; number of lines
 bv_draw_lines_loop2
 	move.w	(a5)+,d0		; p1,p2 starts
@@ -1830,7 +1830,7 @@ bv_wobble_sprites
 	movem.l a4-a6,-(a7)
 	move.w	bv_wobble_x_radius_angle(a3),d1
 	move.w	d1,d0		
-	MOVEF.W sine_table_length-1,d5
+	MOVEF.W sine_table_length-1,d5	; overflow
 	addq.w	#bv_wobble_x_radius_angle_speed,d0
 	move.w	bv_wobble_x_angle(a3),d2
 	and.w	d5,d0			; remove overflow
@@ -1854,10 +1854,10 @@ bv_wobble_sprites_loop1
 	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 bv_wobble_sprites_loop2
 	move.l	(a0,d1.w*4),d0		; cos(w)
-	MULUF.L bv_wobble_x_radius*2*2,d0,d3 ; xr' = (xr*cos(w))/2*^15
-	swap	d0
-	muls.w	WORD_SIZE(a0,d2.w*4),d0	; x' = (xr'*cos(w))/2*^15
-	swap	d0
+	MULUF.L bv_wobble_x_radius*2*2,d0,d3 ; xr' = xr*cos(w)
+	swap	d0			; /2^16
+	muls.w	WORD_SIZE(a0,d2.w*4),d0	; x' = xr'*cos(w)
+	swap	d0			; /2^16
 	add.w	a2,d0			; x' + x center
 	move.w	d0,d3			; store x'
 	add.w	a5,d0			; x' + vert/horiz table start of sprite6
@@ -1890,15 +1890,15 @@ rotation_zoomer
 	ENDC
 	move.w	WORD_SIZE(a0,d4.w*4),d1	; sin(w)
 	IFEQ rz_table_length_256
-		add.b	#sine_table_length/4,d4 ; + 90°
+		add.b	#sine_table_length/4,d4 ; add cos angle
 	ELSE
-		add.w	#sine_table_length/4,d4 ; + 90°
+		add.w	#sine_table_length/4,d4 ; add cos angle
 	ENDC
 	move.w	WORD_SIZE(a0,d5.w*4),d2	; sin(w) for zoom
 	IFEQ rz_table_length_256
 		addq.b	#rz_z_rotation_angle_speed,d3
 	ELSE
-	and.w	d6,d4			; remove overflow
+		and.w	d6,d4		; remove overflow
 		addq.w	#rz_z_rotation_angle_speed,d3
 		and.w	d6,d3		; remove overflow
 	ENDC
@@ -1915,26 +1915,26 @@ rotation_zoomer_skip
 rotation_zoomer_skip
 
 	IFEQ rz_zoom_radius-4096
-		asr.w	#3,d2		; zoom' = (zoomr*sin(w))/2^15
+		asr.w	#3,d2		; zoom' = zoomr*sin(w)
 	ELSE
 		IFEQ rz_zoom_radius-2048
-			asr.w	#4,d2	; zoom' = (zoomr*sin(w))/2^15
+			asr.w	#4,d2	; zoom' = zoomr*sin(w)
 		ELSE
 			IFEQ rz_zoom_radius-1024
-				asr.w	#5,d2 ; zoom' = (zoomr*sin(w))/2^15
+				asr.w	#5,d2 ; zoom' = zoomr*sin(w)
 			ELSE
-				MULSF.W rz_zoom_radius*2,d2,d6 ; zoom = (zoomr*sin(w))/2^15
-				swap	d2
+				MULSF.W rz_zoom_radius*2,d2,d6 ; zoom = zoomr*sin(w)
+				swap	d2 ; /2^16
 			ENDC
 		ENDC
 	ENDC
 	move.w	d3,rz_z_rotation_angle(a3)
 	add.w	#rz_zoom_center,d2
 	move.w	d5,rz_zoom_angle(a3)
-	muls.w	d2,d0			; x' = (zoom'*cos(w))/2^15
-	muls.w	d2,d1			; y' = (zoom'*sin(w))/2^15
-	swap	d0
-	swap	d1
+	muls.w	d2,d0			; x' = zoom'*cos(w)
+	muls.w	d2,d1			; y' = zoom'*sin(w)
+	swap	d0			; /2^16
+	swap	d1			; /2^16
 
 	moveq	#rz_Ax,d2		; upper left x
 	muls.w	d0,d2			; Ax*cos(w)
@@ -2003,8 +2003,8 @@ image_fader_in_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table(pc),a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifi_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
@@ -2040,8 +2040,8 @@ image_fader_out_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table(pc),a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifo_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifo_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
@@ -2082,7 +2082,7 @@ blind_fader_in
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip
 	move.w	d0,bf_registers_table_start(a3)
-	MOVEF.W bf_registers_table_length-1,d3
+	MOVEF.W bf_registers_table_length-1,d3 ; overflow
 	MOVEF.L cl2_extension1_size,d4
 	lea	bf_registers_table(pc),a0
 	IFNE cl2_size1
@@ -2640,15 +2640,15 @@ rz_set_jump_entry_pointers
 	ADDF.W	cl1_extension1_entry+cl1_ext1_COP2LCH+WORD_SIZE,a0
 	moveq	#cl2_display_y_size-1,d7
 rz_set_branches_loop1
-	swap	d0
+	swap	d0			; high address
 	move.w	d0,(a0)			; COP2LCH
-	swap	d0
+	swap	d0			; low address
 	move.w	d0,LONGWORD_SIZE(a0)	; COP2LCL
 	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 rz_set_branches_loop2
-	swap	d1
+	swap	d1			; high address
 	move.w	d1,(a1)			; COP1LCH
-	swap	d1
+	swap	d1			; low address
 	move.w	d1,LONGWORD_SIZE(a1)	; COP1LCL
 	add.l	d2,d1			; next return address in 1st copperlist
 	add.l	d2,a1			; next line in sub section 1st copperlist
