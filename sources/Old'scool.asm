@@ -1619,11 +1619,11 @@ bv_draw_lines
 	lea	bv_object_color_table(pc),a7
 	moveq	#bv_object_faces_number-1,d7
 bv_draw_lines_loop1
-	move.l	(a0)+,a5		; points starts
+	move.l	(a0)+,a5		; index table
 	swap	d7			; high word: loop counter
-	move.w	(a5),d4			; p1 start
-	move.w	WORD_SIZE(a5),d5	; p2 start
-	move.w	LONGWORD_SIZE(a5),d6	; p3 start
+	move.w	(a5),d4			; p1 index
+	move.w	WORD_SIZE(a5),d5	; p2 index
+	move.w	LONGWORD_SIZE(a5),d6	; p3 index
 	movem.w (a1,d5.w*2),d0-d1	; p2(x,y)
 	movem.w (a1,d6.w*2),d2-d3	; p3(x,y)
 	sub.w	d0,d2			; xv = xp3-xp2
@@ -1635,7 +1635,7 @@ bv_draw_lines_loop1
 	sub.l	d0,d1			; zn = (yu*xv)-(xu*yv)
 	bpl	bv_draw_lines_skip5
 ; Calculate face depth
-	move.w	6(a5),d7		; p4 start
+	move.w	6(a5),d7		; p4 index
 	move.w	LONGWORD_SIZE(a1,d4.w*2),d0 ; zm = zp1+zp2+zp3+zp4
 	add.w	LONGWORD_SIZE(a1,d5.w*2),d0
 	add.w	LONGWORD_SIZE(a1,d6.w*2),d0
@@ -1663,14 +1663,14 @@ bv_draw_lines_skip1
 		MOVEF.W bv_EpRGB_max,d1
 bv_draw_lines_skip2
 	ENDC
-	move.l	(a7,d1.w*4),d0
-	move.w	d0,(cl1_COLOR12_low5-cl1_COLOR12_high5,a4,d7.w*4) ; color low
-	swap	d0			; colour high bits
+	move.l	(a7,d1.w*4),d0		; upper word: colour Hi, low word: colour Lo
+	move.w	d0,(cl1_COLOR12_low5-cl1_COLOR12_high5,a4,d7.w*4) ; colour low
+	swap	d0			; colour Hi
 	move.w	d0,(a4,d7.w*4)		; colour high
 	move.w	object_info_lines_number-object_info_face_color(a0),d6 ; number of lines
 bv_draw_lines_loop2
-	move.w	(a5)+,d0		; p1,p2 starts
-	move.w	(a5),d2
+	move.w	(a5)+,d0		; p1 index
+	move.w	(a5),d2			; p2 index
 	movem.w (a1,d0.w*2),d0-d1	; p1(x,y)
 	movem.w (a1,d2.w*2),d2-d3	; p2(x,y)
 	GET_LINE_PARAMETERS bv,AREAFILL,,extra_pf1_plane_width*extra_pf1_depth,bv_draw_lines_skip4
@@ -2728,9 +2728,9 @@ sine_table
 
 	INCLUDE "music-tracker/pt-temp-channel-data-tables.i"
 
-	INCLUDE "music-tracker/pt-sample-starts-table.i"
+	INCLUDE "music-tracker/pt-sample-index-table.i"
 
-	INCLUDE "music-tracker/pt-finetune-starts-table.i"
+	INCLUDE "music-tracker/pt-finetune-index-table.i"
 
 
 ; Wave-Scrolltext
