@@ -2194,13 +2194,13 @@ init_colors2_loop
 	move.l	(a0)+,d0		; RGB8
 	move.l	d0,d1		
 	RGB8_TO_RGB4_HIGH d0,d2,d3
-	move.w	d0,(a1)			; color high
+	move.w	d0,(a1)			; colour high
 	addq.w	#LONGWORD_SIZE,a1
-	move.w	d0,(a2)			; color high
+	move.w	d0,(a2)			; colour high
 	RGB8_TO_RGB4_LOW d1,d2,d3
-	move.w	d2,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a1) ; color low
+	move.w	d2,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a1) ; colour low
 	addq.w	#LONGWORD_SIZE,a2
-	move.w	d2,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a2) ; color low
+	move.w	d2,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a2) ; colour low
 	IFGT pf1_colors_number-32
 		addq.b	#1<<3,d4	; increase color registers counter
 		bne.s	init_colors2_skip
@@ -2224,13 +2224,13 @@ init_colors2_loop2
 	move.l	(a0)+,d0		; RGB8
 	move.l	d0,d1		
 	RGB8_TO_RGB4_HIGH d0,d2,d3
-	move.w	d0,(a1)			; color high
+	move.w	d0,(a1)			; colour high
 	addq.w	#4,a1
-	move.w	d0,(a2)			; color high
+	move.w	d0,(a2)			; colour high
 	RGB8_TO_RGB4_LOW d1,d2,d3
-	move.w	d2,cl1_COLOR00_low5-cl1_COLOR00_high5-4(a1) ; color low
+	move.w	d2,cl1_COLOR00_low5-cl1_COLOR00_high5-4(a1) ; colour low
 	addq.w	#LONGWORD_SIZE,a2
-	move.w	d2,cl1_COLOR00_low5-cl1_COLOR00_high5-4(a2) ; color low
+	move.w	d2,cl1_COLOR00_low5-cl1_COLOR00_high5-4(a2) ; colour low
 	IFGT spr_colors_number-32
 		addq.b	1<<3,d4		; increase color registers counter
 		bne.s	init_colors2_skip
@@ -2580,13 +2580,13 @@ rz_init_colors_loop
 	move.l	(a0)+,d0		; RGB8
 	move.l	d0,d1		
 	RGB8_TO_RGB4_HIGH d0,d2,d3
-	move.w	d0,(a1)			; color high
+	move.w	d0,(a1)			; colour high
 	addq.w	#LONGWORD_SIZE,a1
-	move.w	d0,(a2)			; color high
+	move.w	d0,(a2)			; colour high
 	RGB8_TO_RGB4_LOW d1,d2,d3
-	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a1) ; color low
+	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a1) ; colour low
 	addq.w	#4,a2
-	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a2) ; color low
+	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a2) ; colour low
 	IFGT if_rgb8_colors_number-32
 		addq.b	#1<<3,d4	; increase color registers counter
 		bne.s	rz_init_colors_skip
