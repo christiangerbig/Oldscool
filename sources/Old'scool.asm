@@ -295,7 +295,7 @@ fmode_bits			EQU FMODEF_BPL32|FMODEF_BPAGEM|FMODEF_SPR32|FMODEF_SPAGEM
 color00_bits			EQU $090909
 
 cl2_display_x_size		EQU visible_pixels_number+8
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number/rz_display_y_scale_factor
 
 	IFNE open_border_enabled
@@ -469,21 +469,21 @@ bv_fill_blit_y_size		EQU extra_pf1_y_size
 bv_fill_blit_depth		EQU extra_pf1_depth
 
 ; Image-Fader
-if_rgb8_start_color		EQU 0
-if_rgb8_color_table_offset	EQU 0
-if_rgb8_colors_number		EQU pf1_colors_number
+if_start_color			EQU 0
+if_color_table_offset		EQU 0
+if_colors_number		EQU pf1_colors_number
 
 ; Image-Fader-In
-ifi_rgb8_fader_speed_max	EQU 4
-ifi_rgb8_fader_radius		EQU ifi_rgb8_fader_speed_max
-ifi_rgb8_fader_center		EQU ifi_rgb8_fader_speed_max+1
-ifi_rgb8_fader_angle_speed	EQU 1
+ifi_fader_speed_max		EQU 4
+ifi_fader_radius		EQU ifi_fader_speed_max
+ifi_fader_center		EQU ifi_fader_speed_max+1
+ifi_fader_angle_speed		EQU 1
 
 ; Image-Fader-Out
-ifo_rgb8_fader_speed_max	EQU 8
-ifo_rgb8_fader_radius		EQU ifo_rgb8_fader_speed_max
-ifo_rgb8_fader_center		EQU ifo_rgb8_fader_speed_max+1
-ifo_rgb8_fader_angle_speed	EQU 1
+ifo_fader_speed_max		EQU 8
+ifo_fader_radius		EQU ifo_fader_speed_max
+ifo_fader_center		EQU ifo_fader_speed_max+1
+ifo_fader_angle_speed		EQU 1
 
 ; Blind-Fader
 bf_lamellas_number		EQU 8
@@ -678,7 +678,7 @@ sprite0_size			RS.B 0
 ; Sprite1 additional structure
 	RSRESET
 
-spr1_extension1	RS.B 0
+spr1_extension1			RS.B 0
 
 spr1_ext1_header		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 spr1_ext1_planedata		RS.L (spr_pixel_per_datafetch/WORD_BITS)*wst_text_char_y_size
@@ -762,7 +762,7 @@ sprite4_size			RS.B 0
 ; Sprite5 additional structure
 	RSRESET
 
-spr5_extension1	RS.B 0
+spr5_extension1			RS.B 0
 
 spr5_ext1_header		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 spr5_ext1_planedata		RS.L (spr_pixel_per_datafetch/WORD_BITS)*wst_text_char_y_size
@@ -783,7 +783,7 @@ sprite5_size			RS.B 0
 ; Sprite6 additional structure
 	RSRESET
 
-spr6_extension1	RS.B 0
+spr6_extension1			RS.B 0
 
 spr6_ext1_header		RS.L 1*(spr_pixel_per_datafetch/WORD_BITS)
 spr6_ext1_planedata		RS.L bv_image_y_size*(spr_pixel_per_datafetch/WORD_BITS)
@@ -884,7 +884,7 @@ rz_zoom_angle			RS.W 1
 wst_active			RS.W 1
 	RS_ALIGN_LONGWORD
 wst_image			RS.L 1
-wst_text_table_start		RS.W 1
+wst_table_start			RS.W 1
 wst_y_angle			RS.W 1
 wst_y_angle_speed		RS.W 1
 wst_y_angle_step		RS.W 1
@@ -913,16 +913,16 @@ bv_wobble_x_angle		RS.W 1
 bv_zoom_distance		RS.L 1
 
 ; Image-Fader
-if_rgb8_copy_colors_active	RS.W 1
-if_rgb8_colors_counter		RS.W 1
+if_copy_colors_active		RS.W 1
+if_colors_counter		RS.W 1
 
 ; Image-Fader-In
-ifi_rgb8_active			RS.W 1
-ifi_rgb8_fader_angle		RS.W 1
+ifi_active			RS.W 1
+ifi_fader_angle			RS.W 1
 
 ; Image-Fader-Out
-ifo_rgb8_active			RS.W 1
-ifo_rgb8_fader_angle		RS.W 1
+ifo_active			RS.W 1
+ifo_fader_angle			RS.W 1
 
 ; Blind-Fader
 bf_registers_table_start	RS.W 1
@@ -991,7 +991,7 @@ init_main_variables2
 	move.w	d1,wst_active(a3)
 	lea	wst_image_data,a0
 	move.l	a0,wst_image(a3)
-	move.w	d0,wst_text_table_start(a3)
+	move.w	d0,wst_table_start(a3)
 	move.w	d0,wst_y_angle(a3)	; 0°
 	move.w	#wst_y_angle_speed1,wst_y_angle_speed(a3)
 	move.w	#wst_y_angle_step1,wst_y_angle_step(a3)
@@ -1013,20 +1013,22 @@ init_main_variables2
 	move.w	#bv_sprite_x_direction_speed,bv_sprite_x_direction(a3)
 	move.w	#bv_sprite_y_direction_speed,bv_sprite_y_direction(a3)
 
-	move.w	#sine_table_length/4,bv_wobble_x_radius_angle(a3) ; 90°
+
+	MOVEF.W	sine_table_length/4,d2	; 90°
+	move.w	d2,bv_wobble_x_radius_angle(a3) ; 90°
 	move.w	d0,bv_wobble_x_angle(a3) ; 0°
 
 	move.l	#czi_zoom_radius,bv_zoom_distance(a3)
 
 ; Image-Fader
-	move.w	d0,if_rgb8_colors_counter(a3)
-	move.w	d1,if_rgb8_copy_colors_active(a3)
+	move.w	d0,if_colors_counter(a3)
+	move.w	d1,if_copy_colors_active(a3)
 
-	move.w	d1,ifi_rgb8_active(a3)
-	move.w	#sine_table_length/4,ifi_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifi_active(a3)
+	move.w	d2,ifi_fader_angle(a3)	; 90°
 
-	move.w	d1,ifo_rgb8_active(a3)
-	move.w	#sine_table_length/4,ifo_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifo_active(a3)
+	move.w	d2,ifo_fader_angle(a3)	; 90°
 
 ; Blind-Fader
 	move.w	d0,bf_registers_table_start(a3)
@@ -1039,7 +1041,7 @@ init_main_variables2
 
 ; Cube-Zoomer-In
 	move.w	d1,czi_active(a3)
-	move.w	d0,czi_zoom_angle(a3)	; 90°
+	move.w	d0,czi_zoom_angle(a3)	; 0°
 
 ; Keyboard-Handler
 	move.b	d0,kh_key_code(a3)
@@ -1090,9 +1092,9 @@ init_CIA_timers
 ; Keyboard-Handler
 	MOVEF.W ciaa_tb_time&$ff,d0
 	move.b	d0,CIATBLO(a4)
-	moveq	#ciaa_tb_time>>8,d0
+	MOVEF.W	ciaa_tb_time>>8,d0
 	move.b	d0,CIATBHI(a4)
-	moveq	#ciaa_crb_bits,d0
+	MOVEF.W	ciaa_crb_bits,d0
 	move.b	d0,CIACRB(a4)
 
 ; PT-Replay
@@ -1118,7 +1120,7 @@ bv_init_object_info
 	lea	bv_object_info+object_info_edges_table(pc),a0
 	lea	bv_object_edges(pc),a1
 	move.w	#object_info_size,a2
-	moveq	#bv_object_faces_number-1,d7
+	MOVEF.W	bv_object_faces_number-1,d7
 bv_init_object_info_loop
 	move.w	object_info_lines_number(a0),d0
 	addq.w	#2,d0			; number of lines + 1 = number of edge points
@@ -1166,7 +1168,7 @@ cl1_init_copperlist
 
 	CNOP 0,4
 cl1_init_colors
-	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_HIGH_BANK 1
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 	COP_SELECT_COLOR_HIGH_BANK 2
@@ -1174,10 +1176,10 @@ cl1_init_colors
 	COP_SELECT_COLOR_HIGH_BANK 3
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 	COP_SELECT_COLOR_HIGH_BANK 4
-	COP_LOAD_COLORMAP_HIGH COLOR00,16,spr_rgb8_color_table
+	COP_LOAD_COLORMAP_HIGH COLOR00,16,spr_color_table
 
 	COP_SELECT_COLOR_LOW_BANK 0
-	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_LOW_BANK 1
 	COP_LOAD_COLORMAP_LOW COLOR00,32
 	COP_SELECT_COLOR_LOW_BANK 2
@@ -1185,7 +1187,7 @@ cl1_init_colors
 	COP_SELECT_COLOR_LOW_BANK 3
 	COP_LOAD_COLORMAP_LOW COLOR00,32
 	COP_SELECT_COLOR_LOW_BANK 4
-	COP_LOAD_COLORMAP_LOW COLOR00,16,spr_rgb8_color_table
+	COP_LOAD_COLORMAP_LOW COLOR00,16,spr_color_table
 	rts
 
 	COP_INIT_BITPLANE_POINTERS cl1
@@ -1195,11 +1197,11 @@ cl1_init_branches_pointers
 	move.l	#(((cl1_vstart1<<24)|(((cl1_hstart1/4)*2)<<16))|$10000)|$fffe,d0 ; CWAIT
 	move.l	#2<<16,d1		; x shift
 	move.l	#1<<24,d2		; next line
-	moveq	#cl2_display_y_size-1,d7
+	MOVEF.W	cl2_display_y_size-1,d7
 cl1_init_branches_pointers_loop1
 	COP_MOVEQ 0,COP2LCH
 	COP_MOVEQ 0,COP2LCL
-	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
+	MOVEF.W	rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 cl1_init_branches_pointers_loop2
 	move.l	d0,(a0)+		; CWAIT
 	COP_MOVEQ 0,SPR6POS
@@ -1224,10 +1226,10 @@ cl1_init_branches_pointers_loop2
 	CNOP 0,4
 cl1_set_branches_pointers
 	move.l	cl1_construction2(a3),a0
-	moveq	#cl1_subextension1_size,d2
+	MOVEF.W	cl1_subextension1_size,d2
 	move.l	cl2_construction2(a3),d0
 	ADDF.L	cl2_extension2_entry,d0	; jump entry
-	moveq	#cl1_extension1_size,d4
+	MOVEF.W	cl1_extension1_size,d4
 	bsr.s	cl1_set_jump_entry_pointers
 	move.l	cl1_display(a3),a0
 	move.l	cl2_display(a3),d0
@@ -1248,24 +1250,24 @@ cl1_set_jump_entry_pointers
 	add.l	a0,d1			; return address 1st copperlist
 	lea	cl1_extension1_entry+cl1_ext1_subextension1_entry+cl1_subext1_COP1LCH+WORD_SIZE(a0),a1
 	ADDF.W	cl1_extension1_entry+cl1_ext1_COP2LCH+WORD_SIZE,a0
-	moveq	#cl2_display_y_size-1,d7
+	MOVEF.W	cl2_display_y_size-1,d7
 cl1_set_branches_loop1
 	swap	d0			: high address
 	move.w	d0,(a0)			; COP2LCH
 	swap	d0			; low address
 	move.w	d0,LONGWORD_SIZE(a0)	; COP2LCL
-	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
+	MOVEF.W	rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 cl1_set_branches_loop2
 	swap	d1			; high address
 	move.w	d1,(a1)			; COP1LCH
 	swap	d1			; low address
 	move.w	d1,LONGWORD_SIZE(a1)	; COP1LCL
 	add.l	d2,d1			; next return address 1st copperlist
-	add.l	d2,a1			; next line in sub section 1st copperlist
+	add.l	d2,a1			; next line in sub section
 	dbf	d6,cl1_set_branches_loop2
 	add.l	d4,a0			; next line1
-	addq.l	#QUADWORD_SIZE,d1	; skip CMOVE COP2LCH + CMOVE COP2LCL
-	addq.w	#QUADWORD_SIZE,a1	; skip CMOVE COP2LCH + CMOVE COP2LCL
+	addq.l	#QUADWORD_SIZE,d1	; skip 2x CMOVE
+	addq.w	#QUADWORD_SIZE,a1	; skip 2x CMOVE
 	dbf	d7,cl1_set_branches_loop1
 	rts
 
@@ -1284,14 +1286,14 @@ cl2_init_bplcon4_chunky
 	IFEQ open_border_enabled 
 		move.l	#BPL1DAT<<16,d1
 	ENDC
-	moveq	#cl2_display_y_size-1,d7
+	MOVEF.W	cl2_display_y_size-1,d7
 cl2_init_bplcon4_chunky_loop1
 	IFEQ open_border_enabled 
-		move.l	d1,(a0)+	; CMOVE BPL1DAT
+		move.l	d1,(a0)+	; CMOVE
 	ENDC
-	moveq	#cl2_display_width-1,d6	; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d6
 cl2_init_bplcon4_chunky_loop2
-	move.l	d0,(a0)+		; CMOVE BPLCON4
+	move.l	d0,(a0)+		; CMOVE
 	dbf	d6,cl2_init_bplcon4_chunky_loop2
 	COP_MOVEQ 0,COPJMP1
 	dbf	d7,cl2_init_bplcon4_chunky_loop1
@@ -1333,7 +1335,7 @@ beam_routines
 	bsr	bv_rotation
 	bsr	bv_move_sprites
 	bsr	bv_wobble_sprites
-	bsr	bv_copy_image
+	bsr	bv_copy_buffer
 	bsr	image_fader_in
 	bsr	image_fader_out
 	bsr	keyboard_handler
@@ -1347,7 +1349,7 @@ beam_routines
 	bsr	swap_images
 	bsr	blind_fader_in
 	bsr	blind_fader_out
-	bsr	if_rgb8_copy_color_table
+	bsr	if_copy_color_table
 	tst.w	stop_fx_active(a3)
 	bne.s	beam_routines
 	rts
@@ -1362,10 +1364,10 @@ beam_routines
 	SWAP_COPPERLIST cl2,2
 
 
-	SWAP_SPRITES spr_swap_number,6	; index 6
+	SWAP_SPRITES spr_swap_number,6
 
 
-	SET_SPRITES cl1,spr_swap_number,6 ; index 6
+	SET_SPRITES cl1,spr_swap_number,6
 
 
 	CNOP 0,4
@@ -1378,6 +1380,7 @@ swap_images
 	rts
 
 
+; Wave-Scrolltext
 	CNOP 0,4
 wave_scrolltext
 	movem.l a4-a6,-(a7)
@@ -1388,23 +1391,23 @@ wave_scrolltext
 	add.w	wst_y_angle_speed(a3),d0
 	and.w	#sine_table_length-1,d0	; remove overflow
 	move.w	d0,wst_y_angle(a3) 
-	moveq	#wst_image_plane_width-LONGWORD_SIZE,d3
+	MOVEF.W	wst_image_plane_width-LONGWORD_SIZE,d3
 	lea	wst_chars_x_positions(pc),a2
 	lea	spr_pointers_display(pc),a4
 	lea	sine_table(pc),a5
 	move.w	wst_horiz_scroll_speed(a3),a6
-	moveq	#wst_text_chars_number-1,d7
+	MOVEF.W	wst_text_chars_number-1,d7
 wave_scrolltext_loop1
 	move.l	(a4)+,a1		; sprite structure
 	move.w	(a2),d5			; x
-	move.w	d5,d0			; store x
+	move.w	d5,d0
 	move.l	(a5,d4.w*4),d1		; sin(w)
 	MULUF.L wst_y_radius*2,d1,d2	; y' = yr*sin(w)
 	add.w	#(display_window_hstart-wst_text_char_x_size)*SHIRES_PIXEL_FACTOR,d0 ; x centering
 	swap	d1			; /2^16
 	sub.w	wst_y_angle_step(a3),d4 ; next character
 	add.w	#wst_y_center,d1	; y centering
-	moveq	#wst_text_char_y_size,d2
+	MOVEF.W	wst_text_char_y_size,d2
 	add.w	d1,d2			; VSTOP
 	SET_SPRITE_POSITION d0,d1,d2
 	move.w	d1,(a1)			; SPRxPOS
@@ -1414,9 +1417,9 @@ wave_scrolltext_loop1
 	bpl.s   wave_scrolltext_skip
 	add.w	#wst_text_char_x_restart,d5 ; reset x
 	bsr.s	wst_get_new_char_image
-	move.l	d0,a0			; store character image
+	move.l	d0,a0			; new character image
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a1 ; skip sprite header
-	moveq	#wst_text_char_y_size-1,d6
+	MOVEF.W	wst_text_char_y_size-1,d6
 wave_scrolltext_loop2
 	move.l	(a0)+,(a1)+		; quadword bitplane 1
 	move.l	(a0),(a1)+
@@ -1426,15 +1429,13 @@ wave_scrolltext_loop2
 	add.l	d3,a0			; next line in source
 	dbf	d6,wave_scrolltext_loop2
 wave_scrolltext_skip
-	move.w	d5,(a2)+		; store x
+	move.w	d5,(a2)+		; new x
 	dbf	d7,wave_scrolltext_loop1
 wave_scrolltext_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	GET_NEW_CHAR_IMAGE.W wst,wst_check_control_codes,NORESTART
-
 
 ; Input
 ; d0.b	ASCII code
@@ -1463,12 +1464,12 @@ wst_check_control_codes_quit
 	CNOP 0,4
 wst_set_standard_scroll
 	move.w	#sine_table_length/2,wst_y_angle(a3) ; 180°
-	clr.w	wst_y_angle_speed(a3)	; 0°
+	clr.w	wst_y_angle_speed(a3)
 	moveq	#RETURN_OK,d0
 	bra.s	wst_check_control_codes_quit
 	CNOP 0,4
 wst_clear_y_angle_step
-	clr.w	wst_y_angle_step(a3)	; 0°
+	clr.w	wst_y_angle_step(a3)
 	moveq	#RETURN_OK,d0
 	bra.s	wst_check_control_codes_quit
 	CNOP 0,4
@@ -1503,6 +1504,7 @@ wst_stop_scrolltext
 	bra.s	wst_check_control_codes_quit
 
 
+; Blenk-Vectors
 	CNOP 0,4
 bv_clear_image
 	move.l	extra_pf1(a3),a0
@@ -1514,21 +1516,19 @@ bv_clear_image
 	move.w	#((bv_clear_blit_y_size*bv_clear_blit_depth)<<6)|(bv_clear_blit_x_size/WORD_BITS),BLTSIZE-DMACONR(a6)
 	rts
 
-
 	CNOP 0,4
 bv_move_lightsource
 	move.w	rz_zoom_angle(a3),d0
 	lea	sine_table(pc),a0	
-	move.l	(a0,d0.w*4),d0		; -sin(w)
+	move.l	(a0,d0.w*4),d0		; sin(w)
 	neg.l	d0
 	MULUF.L bv_light_z_radius*2,d0	; z' = zr*(-sin(w))
 	swap	d0			; /2^16
 	add.w	#bv_light_z_center,d0	; z' + z center
-	moveq	#bv_light_z_coordinate1,d1
+	MOVEF.W	bv_light_z_coordinate1,d1
 	sub.w	d0,d1			; add lightsource z
 	move.w	d1,bv_light_z_coordinate(a3)
 	rts
-
 
 	CNOP 0,4
 bv_rotation
@@ -1572,7 +1572,7 @@ bv_rotation
 	move.w	#bv_rotation_d*8,a4
 	add.l	bv_zoom_distance(a3),a4
 	move.w	#bv_rotation_xy_center,a5
-	moveq	#bv_object_edge_points_number-1,d7
+	MOVEF.W	bv_object_edge_points_number-1,d7
 bv_rotation_loop
 	move.w	(a0)+,d0		; x
 	move.l	d7,a2			; store loop counter		
@@ -1581,7 +1581,6 @@ bv_rotation_loop
 	ROTATE_X_AXIS
 	ROTATE_Y_AXIS
 	ROTATE_Z_AXIS
-
 	move.w	d2,d3			; store z
 	ext.l	d0
 	add.w	a4,d3			; z+d
@@ -1590,17 +1589,16 @@ bv_rotation_loop
 	divs.w	d3,d0			; x' = (x*d)/(z+d)
 	MULUF.L bv_rotation_d,d1	; y projection
 	add.w	a5,d0			; x' + x center
-	move.w	d0,(a1)+		; x position
+	move.w	d0,(a1)+		; new x
 	divs.w	d3,d1			; y' = (y*d)/(z+d)
 	add.w	a5,d1			; y' + y center
-	move.w	d1,(a1)+		; y position
+	move.w	d1,(a1)+		; new y
 	asr.w	#3,d2			; z' = z/8
 	move.l	a2,d7			; restore loop counter
-	move.w	d2,(a1)+		; z position
+	move.w	d2,(a1)+		; new z
 	dbf	d7,bv_rotation_loop
 	movem.l (a7)+,a4-a5
 	rts
-
 
 	CNOP 0,4
 bv_draw_lines
@@ -1617,7 +1615,7 @@ bv_draw_lines
 	move.l	#((BC0F_SRCA|BC0F_SRCC|BC0F_DEST+NANBC|NABC|ABNC)<<16)|(BLTCON1F_LINE+BLTCON1F_SING),a3 ; minterm line mode
 	ADDF.W	cl1_COLOR12_high5+WORD_SIZE,a4
 	lea	bv_object_color_table(pc),a7
-	moveq	#bv_object_faces_number-1,d7
+	MOVEF.W	bv_object_faces_number-1,d7
 bv_draw_lines_loop1
 	move.l	(a0)+,a5		; index table
 	swap	d7			; high word: loop counter
@@ -1649,8 +1647,8 @@ bv_draw_lines_loop1
 		ext.l	d0
 		divs.w	#bv_object_edge_points_per_face,d0 ; zm = average face z
 	ENDC
-; Calculate face colour intensity
-	move.w	(a0),d7			; color number
+; Face colour intensity
+	move.w	(a0),d7			; colour number
 	sub.w	variables+bv_light_z_coordinate(pc),d0 ; D = zm-zl
 	sub.w	#bv_D0,d0		; D-D0
 	bgt.s	bv_draw_lines_skip1
@@ -1663,10 +1661,10 @@ bv_draw_lines_skip1
 		MOVEF.W bv_EpRGB_max,d1
 bv_draw_lines_skip2
 	ENDC
-	move.l	(a7,d1.w*4),d0		; upper word: colour Hi, low word: colour Lo
+	move.l	(a7,d1.w*4),d0		; high word: colour high, low word: colour low
 	move.w	d0,(cl1_COLOR12_low5-cl1_COLOR12_high5,a4,d7.w*4) ; colour low
-	swap	d0			; colour Hi
-	move.w	d0,(a4,d7.w*4)		; colour high
+	swap	d0			; colour high
+	move.w	d0,(a4,d7.w*4)
 	move.w	object_info_lines_number-object_info_face_color(a0),d6 ; number of lines
 bv_draw_lines_loop2
 	move.w	(a5)+,d0		; p1 index
@@ -1689,7 +1687,7 @@ bv_draw_lines_loop2
 bv_draw_lines_skip3
 	btst	#1,d7			; bitplane 2 ?
 	beq.s	bv_draw_lines_skip4
-	moveq	#extra_pf1_plane_width,d5
+	MOVEF.W	extra_pf1_plane_width,d5
 	add.l	d5,d1			; next bitplane
 	WAITBLIT
 	move.l	d0,BLTCON0-DMACONR(a6) 	; low word: BLTCON1, high word: BLTCON0
@@ -1716,11 +1714,10 @@ bv_draw_lines_init
 	move.l	#$ffff8000,BLTBDAT-DMACONR(a6) ; low word: start line texture with MSB, high word: line texture
 	moveq	#-1,d0
 	move.l	d0,BLTAFWM-DMACONR(a6)	; no mask
-	moveq	#extra_pf1_plane_width*extra_pf1_depth,d0 ; moduli interleaved bitmaps
+	MOVEF.W	extra_pf1_plane_width*extra_pf1_depth,d0 ; moduli interleaved bitmaps
 	move.w	d0,BLTCMOD-DMACONR(a6)
 	move.w	d0,BLTDMOD-DMACONR(a6)
 	rts
-
 
 	CNOP 0,4
 bv_fill_image
@@ -1736,9 +1733,8 @@ bv_fill_image
 	move.w	#((bv_fill_blit_y_size*bv_fill_blit_depth)<<6)|(bv_fill_blit_x_size/WORD_BITS),BLTSIZE-DMACONR(a6)
 	rts
 
-
 	CNOP 0,4
-bv_copy_image
+bv_copy_buffer
 	move.l	a4,-(a7)
 	move.l	extra_pf3(a3),a0
 	move.l	(a0),a0			; image
@@ -1747,9 +1743,9 @@ bv_copy_image
 	ADDF.W	(spr_pixel_per_datafetch/4),a1 ; skip sprite header
 	move.l	(a2),a2			; sprite7 structure
 	ADDF.W	(spr_pixel_per_datafetch/4),a2 ; skip sprite header
-	moveq	#bv_image_y_size-1,d7
-bv_copy_image_loop
-	movem.l (a0)+,d0-d6/a4		; quadwords bitplane 1&2
+	MOVEF.W	bv_image_y_size-1,d7
+bv_copy_buffer_loop
+	movem.l (a0)+,d0-d6/a4		; quadword bitplane 1&2
 	move.l	d0,(a1)+		; quadword sprite6 bitplane 1
 	move.l	d1,(a1)+
 	move.l	d2,(a2)+		; quadword sprite7 bitplane 1
@@ -1758,10 +1754,9 @@ bv_copy_image_loop
 	move.l	d5,(a1)+
 	move.l	d6,(a2)+		; quadword sprite7 bitplane 2
 	move.l	a4,(a2)+
-	dbf	d7,bv_copy_image_loop
+	dbf	d7,bv_copy_buffer_loop
 	move.l	(a7)+,a4
 	rts
-
 
 	CNOP 0,4
 bv_move_sprites
@@ -1769,7 +1764,7 @@ bv_move_sprites
 	move.w	bv_sprite_x_coordinate(a3),d3
 	move.w	bv_sprite_y_coordinate(a3),d4
 	move.w	bv_sprite_x_direction(a3),d5
-	moveq	#bv_sprite_y_center,d6
+	MOVEF.W	bv_sprite_y_center,d6
 	lea	spr_pointers_construction+(bv_used_first_sprite*LONGWORD_SIZE)(pc),a1
 	move.w	#bv_sprite_x_max,a2
 	move.w	#bv_sprite_y_max,a4
@@ -1779,16 +1774,16 @@ bv_move_sprites
 		cmp.w	#bv_sprite_x_min,d3
 	ENDC
 	bge.s	bv_move_sprites_skip1
-	moveq	#bv_sprite_x_min,d3	; reset x
+	MOVEF.W	bv_sprite_x_min,d3	; reset x
 	neg.w	d5			; reverse x direction
 bv_move_sprites_skip1
 	cmp.w	a2,d3			; x max ?
 	blt.s	bv_move_sprites_skip2
-	move.w	a2,d3			; reset x
+	move.w	a2,d3			; clip x
 	neg.w	d5			; reverse x direction
 bv_move_sprites_skip2
 	move.w	d3,bv_sprite_x_coordinate(a3)
-	add.w	a5,d3			; + x center
+	add.w	a5,d3			; x + x center
 	move.w	d5,bv_sprite_x_direction(a3)
 
 	move.w	bv_sprite_y_direction(a3),d5
@@ -1797,7 +1792,7 @@ bv_move_sprites_skip2
 		cmp.w	#bv_sprite_y_min,d4
 	ENDC
 	bge.s	bv_move_sprites_skip3
-	moveq	#bv_sprite_y_min,d4	; reset y
+	MOVEF.W	bv_sprite_y_min,d4	; clip y
 	neg.w	d5			; reverse y direction
 bv_move_sprites_skip3
 	cmp.w	a4,d4			; y max ?
@@ -1806,14 +1801,14 @@ bv_move_sprites_skip3
 	neg.w	d5			; reverse y direction
 bv_move_sprites_skip4
 	move.w	d4,bv_sprite_y_coordinate(a3)
-	add.w	d6,d4			; + y center
+	add.w	d6,d4			; y + y center
 	move.w	d5,bv_sprite_y_direction(a3)
 	move.w	#spr_x_size2*SHIRES_PIXEL_FACTOR,a2 ; x position next sprite
-	moveq	#bv_used_sprites_number-1,d7
+	MOVEF.W	bv_used_sprites_number-1,d7
 bv_move_sprites_loop
 	move.l	(a1)+,a0		; sprite structure
-	move.w	d3,d0			; x
-	move.w	d4,d1			; y
+	move.w	d3,d0			; new x
+	move.w	d4,d1			; new y
 	MOVEF.W bv_image_y_size,d2
 	add.w	d1,d2			; VSTOP
 	SET_SPRITE_POSITION d0,d1,d2
@@ -1824,16 +1819,15 @@ bv_move_sprites_loop
 	movem.l (a7)+,a3-a6
 	rts
 
-
 	CNOP 0,4
 bv_wobble_sprites
 	movem.l a4-a6,-(a7)
 	move.w	bv_wobble_x_radius_angle(a3),d1
 	move.w	d1,d0		
-	MOVEF.W sine_table_length-1,d5	; overflow
 	addq.w	#bv_wobble_x_radius_angle_speed,d0
-	move.w	bv_wobble_x_angle(a3),d2
+	MOVEF.W sine_table_length-1,d5	; overflow
 	and.w	d5,d0			; remove overflow
+	move.w	bv_wobble_x_angle(a3),d2
 	move.w	d0,bv_wobble_x_radius_angle(a3)
 	move.w	d2,d0		
 	addq.w	#bv_wobble_x_angle_speed,d0
@@ -1851,7 +1845,7 @@ bv_wobble_sprites
 	move.w	#cl1_subextension1_size,a4
 	MOVEF.W cl2_display_y_size-1,d7
 bv_wobble_sprites_loop1
-	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
+	MOVEF.W	rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 bv_wobble_sprites_loop2
 	move.l	(a0,d1.w*4),d0		; cos(w)
 	MULUF.L bv_wobble_x_radius*2*2,d0,d3 ; xr' = xr*cos(w)
@@ -1859,9 +1853,9 @@ bv_wobble_sprites_loop2
 	muls.w	WORD_SIZE(a0,d2.w*4),d0	; x' = xr'*cos(w)
 	swap	d0			; /2^16
 	add.w	a2,d0			; x' + x center
-	move.w	d0,d3			; store x'
+	move.w	d0,d3
 	add.w	a5,d0			; x' + vert/horiz table start of sprite6
-	move.w	d0,(a1)			; SPR6POS
+	move.w	d0,(a1)			; new SPR6POS
 	addq.w	#bv_wobble_x_radius_angle_step,d1
 	addq.w	#bv_wobble_x_angle_step,d2
 	and.w	d5,d1			; remove overflow
@@ -1870,12 +1864,13 @@ bv_wobble_sprites_loop2
 	move.w	d3,LONGWORD_SIZE(a1)	; SPR7POS
 	add.l	a4,a1			; next line
 	dbf	d6,bv_wobble_sprites_loop2
-	addq.w	#QUADWORD_SIZE,a1	; skip COP2LCH + COP2LCL
+	addq.w	#QUADWORD_SIZE,a1	; skip 2x CMOVE
 	dbf	d7,bv_wobble_sprites_loop1
 	movem.l (a7)+,a4-a6
 	rts
 
 
+; Rotation-Zoomer
 	CNOP 0,4
 rotation_zoomer
 	movem.l a3-a6,-(a7)
@@ -1923,7 +1918,7 @@ rotation_zoomer_skip
 			IFEQ rz_zoom_radius-1024
 				asr.w	#5,d2 ; zoom' = zoomr*sin(w)
 			ELSE
-				MULSF.W rz_zoom_radius*2,d2,d6 ; zoom = zoomr*sin(w)
+				MULSF.W rz_zoom_radius*2,d2,d6 ; zoom' = zoomr*sin(w)
 				swap	d2 ; /2^16
 			ENDC
 		ENDC
@@ -1935,22 +1930,21 @@ rotation_zoomer_skip
 	muls.w	d2,d1			; y' = zoom'*sin(w)
 	swap	d0			; /2^16
 	swap	d1			; /2^16
-
-	moveq	#rz_Ax,d2		; upper left x
+	MOVEF.W	rz_Ax,d2		; upper left x
 	muls.w	d0,d2			; Ax*cos(w)
-	moveq	#rz_Ay,d3		; upper left y
+	MOVEF.W	rz_Ay,d3		; upper left y
 	muls.w	d1,d3			; Ay*sin(w)
 	move.l	extra_memory(a3),a0	; BPLAM table
 	add.l	d3,d2			; Ax' = Ax*cos(w)+Ay*sin(w)
-	moveq	#rz_Bx,d3		; upper right x
+	MOVEF.W	rz_Bx,d3		; upper right x
 	muls.w	d1,d3			; Bx*sin(w)
-	moveq	#rz_By,d4		; upper right y
+	MOVEF.W	rz_By,d4		; upper right y
 	muls.w	d0,d4			; By*cos(w)
 	add.w	#rz_z_rotation_x_center<<8,d2 ; x' + x center
-	move.w	d2,a4			; store x
+	move.w	d2,a4
 	add.l	d4,d3			; By' = Bx*sin(w)+By*cos(w)
 	add.w	#rz_z_rotation_y_center<<8,d3 ; y' + y center
-	move.w	d3,a5			; store y
+	move.w	d3,a5
 
 	move.l	a7,save_a7(a3)	
 	move.l	cl2_construction2(a3),a1
@@ -1962,16 +1956,16 @@ rotation_zoomer_skip
 	move.w	d1,a7			; sin(w)
 	add.w	a7,a7			; avoid vertical 2:1 pixel distortion
 	moveq	#0,d2
-	moveq	#cl2_display_width-1,d7 ; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 rotation_zoomer_loop1
 	move.w	a4,d4			; upper left x in BPLAM table
 	move.w	a5,d5			; upper left y in BPLAM table
-	moveq	#cl2_display_y_size-1,d6
+	MOVEF.W	cl2_display_y_size-1,d6
 rotation_zoomer_loop2
 	move.w	d4,d3			; x in BPLAM table
 	move.w	d5,d2			; y in BPLAM table
 	lsr.w	#8,d3			; adjust bits
-	move.b	d3,d2			; bits 0..7: x offset, bits 8..15: y offset
+	move.b	d3,d2			; low byte: x offset, high byte: y offset
 	move.b	(a0,d2.l),(a1)		; BPLCON4 high
 	add.w	d1,d4			; next column in BPLAM table
 	add.w	d0,d5			; next line in BPLAM table
@@ -1987,76 +1981,75 @@ rotation_zoomer_quit
 	rts
 
 
+; Image-Fader
 	CNOP 0,4
 image_fader_in
 	movem.l a4-a6,-(a7)
-	tst.w	ifi_rgb8_active(a3)
+	tst.w	ifi_active(a3)
 	bne.s	image_fader_in_quit
-	move.w	ifi_rgb8_fader_angle(a3),d2
+	move.w	ifi_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifi_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0	; 180° ?
+	ADDF.W	ifi_fader_angle_speed,d0
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s	image_fader_in_skip
 	MOVEF.W sine_table_length/2,d0
 image_fader_in_skip
-	move.w	d0,ifi_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifi_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table(pc),a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	MULUF.L ifi_fader_radius*2,d0	; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifi_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifi_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colours buffer
+	lea	ifi_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colours
+	MOVEF.W if_colors_number-1,d7
+	bsr	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_in_quit
-	move.w	#FALSE,ifi_rgb8_active(a3)
+	move.w	#FALSE,ifi_active(a3)
 image_fader_in_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	CNOP 0,4
 image_fader_out
 	movem.l a4-a6,-(a7)
-	tst.w	ifo_rgb8_active(a3)
+	tst.w	ifo_active(a3)
 	bne.s	image_fader_out_quit
-	move.w	ifo_rgb8_fader_angle(a3),d2
+	move.w	ifo_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifo_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0	; 180° ?
+	ADDF.W	ifo_fader_angle_speed,d0
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s	image_fader_out_skip
 	MOVEF.W sine_table_length/2,d0
 image_fader_out_skip
-	move.w	d0,ifo_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifo_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table(pc),a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	MULUF.L ifo_fader_radius*2,d0	; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifo_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr.s	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifo_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colours buffer
+	lea	ifo_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colours
+	MOVEF.W if_colors_number-1,d7
+	bsr.s	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_out_quit
 	moveq	#FALSE,d0
-	move.w	d0,ifo_rgb8_active(a3)
+	move.w	d0,ifo_active(a3)
 	move.w	d0,part_title_active(a3)
 image_fader_out_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	RGB8_COLOR_FADER if
-
 
 	COPY_RGB8_COLORS_TO_COPPERLIST if,pf1,cl1,cl1_COLOR00_high1,cl1_COLOR00_low1
 
 
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -2065,7 +2058,7 @@ blind_fader_in
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0		
 	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/2,d0 ; end of table ?
+	cmp.w	#bf_registers_table_length/2,d0 ; overflow ?
 	ble.s	blind_fader_in_skip
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip
@@ -2083,24 +2076,24 @@ blind_fader_in_skip
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register offset
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	addq.w	#bf_step1,d1		; next entry
 	IFNE cl2_size1
-		move.w	d0,(a1)		; CMOVE 0,offset
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
-		add.l	d4,a2
+		move.w	d0,(a2)		; register address
+		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	and.w	d3,d1			; remove overflow
-	add.l	d4,a4
+	add.l	d4,a4			; next line
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
 	and.w	d3,d2			; remove overflow
@@ -2108,7 +2101,6 @@ blind_fader_in_loop2
 blind_fader_in_quit
 	move.l	(a7)+,a4
 	rts
-
 
 	CNOP 0,4
 blind_fader_out
@@ -2150,24 +2142,24 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register offset
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	addq.w	#bf_step1,d1		; next entry
 	IFNE cl2_size1
-		move.w	d0,(a1)		; CMOVE 0,offset
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
-		add.l	d4,a2
+		move.w	d0,(a2)		; register address
+		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	and.w	d3,d1			; remove overflow
-	add.l	d4,a4
+	add.l	d4,a4			; next line
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
 	and.w	d3,d2			; remove overflow
@@ -2176,15 +2168,14 @@ blind_fader_out_quit
 	move.l	(a7)+,a4
 	rts
 
-
 	CNOP 0,4
 init_colors2
 ; Background-Image
-	move.w	#RB_NIBBLES_MASK,d3
+	MOVEF.W	RB_NIBBLES_MASK,d3
 	IFGT pf1_colors_number-32
 		moveq	#0,d4		; color registers counter
 	ENDC
-	lea	ifo_rgb8_color_table(pc),a0
+	lea	ifo_color_table(pc),a0
 	move.l	cl1_construction2(a3),a1 
 	ADDF.W	cl1_COLOR00_high1+WORD_SIZE,a1
 	move.l	cl1_display(a3),a2 
@@ -2204,22 +2195,22 @@ init_colors2_loop
 	IFGT pf1_colors_number-32
 		addq.b	#1<<3,d4	; increase color registers counter
 		bne.s	init_colors2_skip
-		addq.w	#LONGWORD_SIZE,a1 ; skip CMOVE BPLCON3
-		addq.w	#LONGWORD_SIZE,a2 ; skip CMOVE BPLCON3
+		addq.w	#LONGWORD_SIZE,a1 ; skip CMOVE
+		addq.w	#LONGWORD_SIZE,a2 ; skip CMOVE
 init_colors2_skip
 	ENDC
 	dbf	d7,init_colors2_loop
 ; Sprites
-	lea	spr_rgb8_color_table(pc),a0
+	lea	spr_color_table(pc),a0
 	move.l	cl1_construction2(a3),a1 
 	ADDF.W	cl1_COLOR00_high5+WORD_SIZE,a1
 	move.l	cl1_display(a3),a2 
 	ADDF.W	cl1_COLOR00_high5+WORD_SIZE,a2
-	move.w	#RB_NIBBLES_MASK,d3
+	MOVEF.W	RB_NIBBLES_MASK,d3
 	IFGT spr_colors_number-32
 		moveq	#0,d4		; color registers counter
 	ENDC
-	moveq	#spr_colors_number-1,d7
+	MOVEF.W	spr_colors_number-1,d7
 init_colors2_loop2
 	move.l	(a0)+,d0		; RGB8
 	move.l	d0,d1		
@@ -2234,17 +2225,16 @@ init_colors2_loop2
 	IFGT spr_colors_number-32
 		addq.b	1<<3,d4		; increase color registers counter
 		bne.s	init_colors2_skip
-		addq.w	#LONGWORD_SIZE,a1 ; skip CMOVE BPLCON3
-		addq.w	#LONGWORD_SIZE,a2 ; skip CMOVE BPLCON3
+		addq.w	#LONGWORD_SIZE,a1 ; skip CMOVE
+		addq.w	#LONGWORD_SIZE,a2 ; skip CMOVE
 init_colors2_skip
 	ENDC
 	dbf	d7,init_colors2_loop2
 	rts
 
-
 	CNOP 0,4
 set_noop_screen
-	move.w	#BPL1DAT,d0
+	MOVEF.W	BPL1DAT,d0
 	MOVEF.L cl2_extension1_size,d1
 	IFNE cl2_size1
 		move.l	cl2_construction1(a3),a0
@@ -2264,31 +2254,32 @@ set_noop_screen
 			ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a2
 		ENDC
 	ENDC
-	moveq	#cl2_display_y_size-1,d7
+	MOVEF.W	cl2_display_y_size-1,d7
 set_noop_screen_loop1
 	IFNE cl2_size1
-		move.w	d0,(a0)		; set offset BPL1DAT
+		move.w	d0,(a0)		; register address BPL1DAT
 		add.l	d1,a0		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address BPL1DAT
 		add.l	d1,a1
 	ENDC
 	IFNE cl2_size3
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address BPL1DAT
 		add.l	d1,a2
 	ENDC
 	dbf	d7,set_noop_screen_loop1
 	rts
 
 
+; Cube-Zoomer
 	CNOP 0,4
 cube_zoomer_in
 	tst.w	czi_active(a3)
 	bne.s	cube_zoomer_in_quit
 	lea	sine_table(pc),a0
 	move.w	czi_zoom_angle(a3),d1
-	cmp.w	#sine_table_length/4,d1	; 90° ?
+	cmp.w	#sine_table_length/4,d1	; overflow ?
 	blt.s   cube_zoomer_in_skip
 	move.w	#FALSE,czi_active(a3)
 	bra.s	cube_zoomer_in_quit
@@ -2304,13 +2295,14 @@ cube_zoomer_in_quit
 	rts
 
 
+; Keyboard_Handler
 	CNOP 0,4
 keyboard_handler
 	tst.w	bv_active(a3)
 	bne	keyboard_handler_quit
 	btst	#CIAICRB_SP,CIAICR(a4)
 	beq	keyboard_handler_quit
-	btst	#CIACRAB_SPMODE,CIACRA(a4) ; output ?
+	btst	#CIACRAB_SPMODE,CIACRA(a4) ; serial port = output ?
 	bne	keyboard_handler_quit
 	move.b	CIASDR(a4),d0		; fetch key code
 	ror.b	#1,d0			; adjust bits
@@ -2322,14 +2314,14 @@ keyboard_handler
 	not.b	kh_key_flag(a3)
 keyboard_handler_skip
 	moveq	#CIACRAF_SPMODE,d0
-	or.b	d0,CIACRA(a4)		; serial port = output, start handshake
+	or.b	d0,CIACRA(a4)		; serial port = output (start handshake)
 	moveq	#CIACRBF_START,d0
 	or.b	d0,CIACRB(a4)		; delay 200 µs
 keyboard_handler_loop
 	btst	#CIACRBB_START,CIACRB(a4)
 	bne.s	keyboard_handler_loop
 	moveq	#~CIACRAF_SPMODE,d0
-	and.b	d0,CIACRA(a4)		; serial port = input, stop handshake
+	and.b	d0,CIACRA(a4)		; serial port = input (stop handshake)
 	clr.b	kh_key_flag(a3)
 	move.b	kh_key_code(a3),d0
 	cmp.b	#KEYBOARD_KEYCODE_F1,d0
@@ -2416,6 +2408,7 @@ kh_set_xyz_rotation_angle_speed10
 	bra	keyboard_handler_quit
 
 
+; Mouse-Handler
 	CNOP 0,4
 mouse_handler
 	btst	#CIAB_GAMEPORT0,CIAPRA(a4) ; LMB pressed ?
@@ -2424,7 +2417,7 @@ mouse_handler_quit
 	rts
 	CNOP 0,4
 mouse_handler_skip1
-	move.w	#wst_stop_text-wst_text,wst_text_table_start(a3)
+	move.w	#wst_stop_text-wst_text,wst_table_start(a3)
 	moveq	#FALSE,d1
 	move.w	d1,pt_effects_handler_active(a3)
 ; Music-Fader
@@ -2433,23 +2426,23 @@ mouse_handler_skip1
 ; Image-Fader
 	tst.w	part_title_active(a3)
 	bne.s	mouse_handler_skip3
-	tst.w	ifi_rgb8_active(a3)	; fader still running ?
+	tst.w	ifi_active(a3)
 	bne.s	mouse_handler_skip2
-	move.w	d1,ifi_rgb8_active(a3)  ; force fader stop
+	move.w	d1,ifi_active(a3)	; stop fader in
 mouse_handler_skip2
-	move.w	d0,ifo_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	move.w	d0,if_rgb8_copy_colors_active(a3)
+	move.w	d0,ifo_active(a3)	; start fader out
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	move.w	d0,if_copy_colors_active(a3)
 	bra.s	mouse_handler_quit
 	CNOP 0,4
 mouse_handler_skip3
 	tst.w	part_main_active(a3)
 	bne.s	mouse_handler_quit
-	tst.w	bfi_active(a3)		; fader still running ?
+	tst.w	bfi_active(a3)
 	bne.s   mouse_handler_skip4
-	move.w	d1,bfi_active(a3)	; force fader stop
+	move.w	d1,bfi_active(a3)	; stop fader in
 mouse_handler_skip4
-	move.w	d0,bfo_active(a3)
+	move.w	d0,bfo_active(a3)	; start fader_out
 	bra.s	mouse_handler_quit
 
 
@@ -2462,7 +2455,6 @@ ciab_ta_interrupt_server
 		CNOP 0,4
 vertb_interrupt_server
 	ENDC
-
 
 ; PT-Replay
 	IFEQ pt_music_fader_enabled
@@ -2517,9 +2509,9 @@ pt_start_horiz_scrolltext
 pt_start_fade_in_image
 	move.l	a0,-(a7)
 	moveq	#TRUE,d0
-	move.w	d0,ifi_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	move.w	d0,if_rgb8_copy_colors_active(a3)
+	move.w	d0,ifi_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	move.w	d0,if_copy_colors_active(a3)
 	move.w	d0,part_title_active(a3)
 	move.l	cl1_construction2(a3),a0 
 	move.w	#bplcon0_bits2,cl1_BPLCON0+WORD_SIZE(a0) ; enable bitplanes
@@ -2530,9 +2522,9 @@ pt_start_fade_in_image
 	CNOP 0,4
 pt_start_fade_out_image
 	moveq	#TRUE,d0
-	move.w	d0,ifo_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	move.w	d0,if_rgb8_copy_colors_active(a3)
+	move.w	d0,ifo_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	move.w	d0,if_copy_colors_active(a3)
 	bra.s	pt_effects_handler_quit
 	CNOP 0,4
 pt_start_fade_in_rotation_zoomer
@@ -2566,16 +2558,16 @@ pt_stop_zoomer
 
 	CNOP 0,4
 rz_init_colors
-	lea	pf1_rgb8_color_table+(pf1_colors_number*LONGWORD_SIZE),a0
+	lea	pf1_color_table+(pf1_colors_number*LONGWORD_SIZE),a0
 	move.l	cl1_construction2(a3),a1 
 	ADDF.W	cl1_COLOR00_high1+WORD_SIZE,a1
 	move.l	cl1_display(a3),a2 
 	ADDF.W	cl1_COLOR00_high1+WORD_SIZE,a2
-	move.w	#RB_NIBBLES_MASK,d3
-	IFGT if_rgb8_colors_number-32
-		moveq	#0,d4		; color registers counter
+	MOVEF.W	RB_NIBBLES_MASK,d3
+	IFGT if_colors_number-32
+		moveq	#0,d4		; colour registers counter
 	ENDC
-	MOVEF.W if_rgb8_colors_number-1,d7
+	MOVEF.W if_colors_number-1,d7
 rz_init_colors_loop
 	move.l	(a0)+,d0		; RGB8
 	move.l	d0,d1		
@@ -2587,7 +2579,7 @@ rz_init_colors_loop
 	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a1) ; colour low
 	addq.w	#4,a2
 	move.w	d1,cl1_COLOR00_low1-cl1_COLOR00_high1-4(a2) ; colour low
-	IFGT if_rgb8_colors_number-32
+	IFGT if_colors_number-32
 		addq.b	#1<<3,d4	; increase color registers counter
 		bne.s	rz_init_colors_skip
 		addq.w	#LONGWORD_SIZE,a1 ; skip CMOVE BPLCON3
@@ -2597,13 +2589,12 @@ rz_init_colors_skip
 	dbf	d7,rz_init_colors_loop
 	rts
 
-
 	CNOP 0,4
 rz_set_branches_pointers
 	move.l	cl2_construction2(a3),d0
 	MOVEF.L cl1_subextension1_size,d2
 	MOVEF.L cl2_extension1_size,d3
-	moveq	#cl1_extension1_size,d4
+	MOVEF.W	cl1_extension1_size,d4
 	move.l	cl1_construction2(a3),a0
 	bsr.s	rz_set_jump_entry_pointers
 
@@ -2611,7 +2602,6 @@ rz_set_branches_pointers
 	move.l	cl1_display(a3),a0
 	bsr.s	rz_set_jump_entry_pointers
 	rts
-
 
 ; Input
 ; d0.l	2nd copperlist
@@ -2626,38 +2616,35 @@ rz_set_jump_entry_pointers
 	add.l	a0,d1			; jump in 1st copperlist
 	lea	cl1_extension1_entry+cl1_ext1_subextension1_entry+cl1_subext1_COP1LCH+WORD_SIZE(a0),a1
 	ADDF.W	cl1_extension1_entry+cl1_ext1_COP2LCH+WORD_SIZE,a0
-	moveq	#cl2_display_y_size-1,d7
+	MOVEF.W	cl2_display_y_size-1,d7
 rz_set_branches_loop1
 	swap	d0			; high address
 	move.w	d0,(a0)			; COP2LCH
 	swap	d0			; low address
 	move.w	d0,LONGWORD_SIZE(a0)	; COP2LCL
-	moveq	#rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
+	MOVEF.W	rz_display_y_scale_factor-1,d6 ; number of sections for y scaling
 rz_set_branches_loop2
 	swap	d1			; high address
 	move.w	d1,(a1)			; COP1LCH
 	swap	d1			; low address
 	move.w	d1,LONGWORD_SIZE(a1)	; COP1LCL
 	add.l	d2,d1			; next return address in 1st copperlist
-	add.l	d2,a1			; next line in sub section 1st copperlist
+	add.l	d2,a1			; next line in sub section
 	dbf	d6,rz_set_branches_loop2
 	add.l	d3,d0			; next jump in second copperlist
 	add.l	d4,a0			; next line1
-	addq.l	#QUADWORD_SIZE,d1	; skip CMOVE COP2LCH + CMOVE COP2LCL
-	addq.w	#QUADWORD_SIZE,a1	; skip CMOVE COP2LCH + CMOVE COP2LCL
+	addq.l	#QUADWORD_SIZE,d1	; skip 2x CMOVE
+	addq.w	#QUADWORD_SIZE,a1	; skip 2x CMOVE
 	dbf	d7,rz_set_branches_loop1
 	rts
-
 
 	CNOP 0,4
 ciab_tb_interrupt_server
 	PT_TIMER_INTERRUPT_SERVER
 
-
 	CNOP 0,4
 exter_interrupt_server
 	rts
-
 
 	CNOP 0,4
 nmi_interrupt_server
@@ -2671,7 +2658,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR
@@ -2679,7 +2666,7 @@ pf1_rgb8_color_table
 
 
 	CNOP 0,4
-spr_rgb8_color_table
+spr_color_table
 	INCLUDE "Old'scool:colorpalettes/64x56x4-Font.ct"
 	INCLUDE "Old'scool:colorpalettes/64x56x4-Font.ct"
 	INCLUDE "Old'scool:colorpalettes/64x56x4-Font.ct"
@@ -2741,7 +2728,8 @@ wst_chars_x_positions
 bv_object_color_table
 	INCLUDE "Old'scool:colorpalettes/64-Colorgradient-Brown.ct"
 
-; Cube
+
+; Blenk-Cube
 	CNOP 0,2
 bv_object_coordinates
 	DC.W -(35*8),-(35*8),-(35*8)	; p0
@@ -2796,11 +2784,11 @@ bv_rotation_xyz_coordinates
 
 ; Image-Fader
 	CNOP 0,4
-ifi_rgb8_color_table
+ifi_color_table
 	INCLUDE "Old'scool:colorpalettes/320x256x128-Title.ct"
 
 	CNOP 0,4
-ifo_rgb8_color_table
+ifo_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR
@@ -2914,6 +2902,7 @@ wst_image_data			SECTION wst_gfx,DATA
 
 
 ; Storage for unused routines
+
 czo_zoom_radius			EQU 32768
 czo_zoom_center			EQU 32768
 czo_zoom_angle_speed		EQU 1
@@ -2922,7 +2911,7 @@ czo_active			RS.W 1
 czo_zoom_angle			RS.W 1
 
 	move.w	d1,czo_active(a3)
-	move.w	#sine_table_length/4,czo_zoom_angle(a3)
+	move.w	#sine_table_length/4,czo_zoom_angle(a3) ; 90°
 
 	CNOP 0,4
 cube_zoomer_out
@@ -2930,7 +2919,7 @@ cube_zoomer_out
 	bne.s	cube_zoomer_out_quit
 	lea	sine_table(pc),a0
 	move.w	czo_zoom_angle(a3),d1
-	cmp.w	#sine_table_length/2,d1	; 180° ?
+	cmp.w	#sine_table_length/2,d1	; overflow ?
 	blt.s	cube_zoomer_out_skip
 	move.w	#FALSE,czo_active(a3)
 	bra.s	cube_zoomer_out_quit
